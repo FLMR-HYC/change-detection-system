@@ -13,6 +13,17 @@
 - **报告与动态跟踪**：检测完成后可生成 Word 报告，并从报告中解析变化点，维护动态跟踪记录。
 - **完整 Web 交互**：包含登录鉴权、任务进度、结果下载、动态记录表格、Excel 导出和直播监测入口。
 
+
+## Product Preview
+
+| Login Portal | Single-Pair Detection |
+| --- | --- |
+| ![Login portal](docs/assets/login.png) | ![Single-pair change detection](docs/assets/变化检测处理.png) |
+
+| Cloud Batch Workflow | Inspection Tracking Records |
+| --- | --- |
+| ![Cloud batch change detection](docs/assets/批量变化检测.png) | ![Inspection tracking records](docs/assets/动态跟踪记录.png) |
+
 ## Tech Stack
 
 | Layer | Stack |
