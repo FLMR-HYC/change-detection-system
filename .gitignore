@@ -1,0 +1,80 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+.change_venv/
+env/
+ENV/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+*.crt
+id_rsa*
+
+# Runtime data
+backend/uploads/
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/*.sqlite3
+backend/data/*.json
+backend/logs/
+uploads/
+
+# Generated reports and archives
+artifacts/
+*.docx
+*.pdf
+*.ppt
+*.pptx
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.flv
+*.mp4
+
+# Local sample/input/output data
+input/
+input_cd/
+input_sd/
+results/
+result_of_genera/
+frontend/precomputed-*.js
+
+# Legacy or local-only notes/scripts
+CHANGES_SUMMARY.md
+LOGIN_TECHNICAL_ROADMAP.md
+SYSTEM_ARCHITECTURE.md
+setup.md
+功能汇总.md
+/scripts/
+__dummy__
+test_aliyun_connection.py
+server.js
+package.json
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

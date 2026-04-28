@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 长江"四乱"查处无人机动态跟踪监测服务系统</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+            background: url('/assets/login-bg.jpg') center center / cover no-repeat fixed;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 科技感背景叠层：暗化+蓝紫渐变+柔光点缀（保证可读性） */
+        body::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(900px circle at 18% 22%, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0.00) 55%),
+                radial-gradient(800px circle at 78% 76%, rgba(168, 85, 247, 0.22) 0%, rgba(168, 85, 247, 0.00) 58%),
+                linear-gradient(135deg, rgba(2, 6, 23, 0.72) 0%, rgba(2, 6, 23, 0.40) 55%, rgba(2, 6, 23, 0.68) 100%);
+            z-index: 0;
+        }
+
+        /* 细腻网格噪点层（增强现代感，不影响交互） */
+        body::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+            background-size: 48px 48px;
+            opacity: 0.35;
+            z-index: 0;
+            pointer-events: none;
+            mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 0%, rgba(0,0,0,0.15) 68%, rgba(0,0,0,0) 100%);
+        }
+
+        /* 大标题 - 放在背景中 */
+        .page-title {
+            position: absolute;
+            top: 9%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            font-weight: 650;
+            color: rgba(255, 255, 255, 0.92);
+            text-align: center;
+            z-index: 1;
+            letter-spacing: 1.5px;
+            line-height: 1.35;
+            max-width: min(980px, 92vw);
+            text-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 420px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* 半透明浅色登录表单 */
+        .login-card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(18px) saturate(140%);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            border-radius: 16px;
+            padding: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow:
+                0 20px 60px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            animation: slideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .login-header h1 {
+            font-size: 22px;
+            color: rgba(255, 255, 255, 0.92);
+            margin-bottom: 8px;
+            font-weight: 650;
+            letter-spacing: 1px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 16px;
+            color: rgba(255, 255, 255, 0.62);
+            font-size: 16px;
+            z-index: 1;
+            transition: color 0.25s ease;
+        }
+
+        /* 输入框样式 - 深色文字，浅色背景 */
+        .form-input {
+            width: 100%;
+            padding: 14px 16px 14px 48px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 12px;
+            font-size: 15px;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+        .input-wrapper:focus-within .input-icon {
+            color: rgba(56, 189, 248, 0.95);
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: rgba(56, 189, 248, 0.75);
+            background: rgba(255, 255, 255, 0.12);
+            box-shadow:
+                0 0 0 4px rgba(56, 189, 248, 0.18),
+                0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .form-input::placeholder {
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .form-input:-webkit-autofill,
+        .form-input:-webkit-autofill:hover,
+        .form-input:-webkit-autofill:focus {
+            -webkit-text-fill-color: rgba(255, 255, 255, 0.92);
+            -webkit-box-shadow: 0 0 0px 1000px rgba(255, 255, 255, 0.08) inset;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #fecaca;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* 蓝色实心登录按钮 */
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.95) 0%, rgba(168, 85, 247, 0.95) 100%);
+            color: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 650;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 10px;
+            box-shadow: 0 14px 36px rgba(56, 189, 248, 0.18), 0 14px 36px rgba(168, 85, 247, 0.12);
+        }
+
+        .login-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.02);
+            box-shadow: 0 18px 46px rgba(56, 189, 248, 0.22), 0 18px 46px rgba(168, 85, 247, 0.16);
+        }
+
+        .login-btn:active:not(:disabled) {
+            transform: translateY(0px);
+        }
+
+        .login-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            filter: grayscale(0.2);
+        }
+
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .footer-links {
+            text-align: center;
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .footer-links a {
+            color: #6b7280;
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.3s ease;
+        }
+
+        .footer-links a:hover {
+            color: #3b82f6;
+        }
+
+        @media (max-width: 768px) {
+            .page-title {
+                font-size: 24px;
+                top: 8%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .page-title {
+                font-size: 20px;
+                top: 5%;
+            }
+
+            .login-card {
+                padding: 30px 24px;
+            }
+
+            .login-header h1 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 大标题放在背景中 -->
+    <h1 class="page-title">长江"四乱"查处无人机动态跟踪监测服务系统</h1>
+    
+    <div id="app" class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <h1>登录</h1>
+            </div>
+
+            <div v-if="errorMessage" class="error-message">
+                <i class="fas fa-exclamation-circle"></i>
+                <span>{{ errorMessage }}</span>
+            </div>
+
+            <form @submit.prevent="handleLogin">
+                <div class="form-group">
+                    <div class="input-wrapper">
+                        <i class="fas fa-user input-icon"></i>
+                        <input
+                            type="text"
+                            class="form-input"
+                            placeholder="请输入用户名"
+                            v-model="form.username"
+                            :disabled="loading"
+                            required
+                            autocomplete="username"
+                        />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock input-icon"></i>
+                        <input
+                            type="password"
+                            class="form-input"
+                            placeholder="请输入密码"
+                            v-model="form.password"
+                            :disabled="loading"
+                            required
+                            autocomplete="current-password"
+                        />
+                    </div>
+                </div>
+
+                <button type="submit" class="login-btn" :disabled="loading">
+                    <span v-if="loading" class="spinner"></span>
+                    <i v-else class="fas fa-sign-in-alt"></i>
+                    <span>{{ loading ? '登录中...' : '登录' }}</span>
+                </button>
+            </form>
+
+            <div class="footer-links">
+                <a href="#" @click.prevent="showForgotPassword">忘记密码？</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    form: {
+                        username: '',
+                        password: ''
+                    },
+                    loading: false,
+                    errorMessage: ''
+                };
+            },
+            methods: {
+                async handleLogin() {
+                    // 清除之前的错误信息
+                    this.errorMessage = '';
+                    
+                    // 基本验证
+                    if (!this.form.username.trim()) {
+                        this.errorMessage = '请输入用户名';
+                        return;
+                    }
+                    
+                    if (!this.form.password) {
+                        this.errorMessage = '请输入密码';
+                        return;
+                    }
+
+                    this.loading = true;
+
+                    try {
+                        const response = await fetch('/api/auth/login', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                username: this.form.username.trim(),
+                                password: this.form.password
+                            })
+                        });
+
+                        const data = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(data.detail || data.message || '登录失败，请检查用户名和密码');
+                        }
+
+                        // 登录成功，保存Token
+                        if (data.access_token) {
+                            localStorage.setItem('auth_token', data.access_token);
+                            
+                            // 如果有用户信息，也保存
+                            if (data.user) {
+                                localStorage.setItem('user_info', JSON.stringify(data.user));
+                            }
+
+                            // 跳转到主页面
+                            window.location.href = '/index.html';
+                        } else {
+                            throw new Error('服务器响应异常');
+                        }
+                    } catch (error) {
+                        console.error('登录错误:', error);
+                        this.errorMessage = error.message || '登录失败，请稍后重试';
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                showForgotPassword() {
+                    alert('忘记密码功能暂未开放，请联系管理员');
+                }
+            },
+            mounted() {
+                // 检查是否已登录
+                const token = localStorage.getItem('auth_token');
+                if (token) {
+                    // 已登录，跳转到主页面
+                    window.location.href = '/index.html';
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

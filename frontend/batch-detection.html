@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>批量变化检测任务</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    body { margin: 0; background: #f5f7fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif; color:#1f2937; }
+    .page { padding: 0; }
+
+    /* 容器基础样式 */
+    .control-panel { background: transparent; border-radius: 0; padding: 0; box-shadow: none; border: none; max-width: 1380px; margin: 0 auto; }
+    .batch-container { padding: 10px 28px 40px; }
+    .inner-card { background:#fff; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.08); border:1px solid #e8ecf0; padding:20px 30px; min-height: 550px; }
+
+    /* 头部样式 */
+    .panel-header-simple { margin-bottom: 10px; border-bottom: 1px solid #eef2f7; padding-bottom: 14px; }
+    .panel-header-simple h3 { font-size: 1.48rem; color:#0f172a; margin:0 0 8px; display:flex; align-items:center; gap:10px; }
+    .panel-header-simple p { color:#475569; font-size: 1rem; margin:0; }
+
+    /* 标签页切换 */
+    .tab-container { display: flex; gap: 0; margin: 10px 0 14px; border-bottom: 2px solid #e5e7eb; }
+    .tab-button { padding: 10px 20px; background: transparent; border: none; cursor: pointer; font-size: 1.02rem; font-weight: 700; color: #64748b; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px; }
+    .tab-button:hover { color: #3b82f6; }
+    .tab-button.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+    /* 栅格配置区 */
+    .config-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin: 18px 0 8px; }
+    .config-item { display:flex; flex-direction:column; gap:11px; }
+    .config-item label { font-size:1.02rem; font-weight:750; color:#0f172a; display:flex; align-items:center; gap:10px; }
+
+    /* 云端文件夹：两列上下堆叠布局（左：模型+航线；右：T1+T2） */
+    .cloud-config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 18px 0 8px; align-items: start; }
+    .cloud-config-col { display: flex; flex-direction: column; gap: 18px; }
+
+    /* 下拉框样式 */
+    .modern-select { padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 11px; background-color: #fff; font-size: 1.0rem; color: #0f172a; outline: none; cursor: pointer; transition: all .2s; }
+    .modern-select:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.1); }
+
+    /* 文件夹上传区域 */
+    .folder-upload-area { border: 2px dashed #cbd5e1; border-radius: 12px; padding: 26px; text-align: center; background: #f8fafc; cursor: pointer; transition: all 0.2s ease; position: relative; }
+    .folder-upload-area:hover { border-color: #3b82f6; background: #eff6ff; }
+    .folder-upload-area.dragover { border-color: #3b82f6; background: #dbeafe; box-shadow: 0 0 0 3px rgba(59,130,246,.1); }
+    .upload-icon { font-size: 2.4rem; color: #3b82f6; margin-bottom: 8px; }
+    .upload-text { font-size: 1.05rem; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+    .upload-hint { font-size: 0.92rem; color: #64748b; margin-bottom: 10px; }
+    .upload-btn { background: #3b82f6; color: white; border: none; padding: 8px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-block; }
+    .upload-btn:hover { background: #2563eb; }
+    .hidden-input { display: none; }
+
+    /* 已选择的文件夹显示 */
+    .selected-folder-info { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px; margin-top: 12px; display: none; }
+    .selected-folder-info.show { display: block; animation: fadeIn 0.3s ease; }
+    .folder-path { font-size: 0.92rem; color: #059669; word-break: break-all; font-family: 'Courier New', monospace; margin: 6px 0; }
+    .folder-file-count { font-size: 0.9rem; color: #047857; }
+    .clear-folder-btn { background: transparent; color: #059669; border: 1px solid #a7f3d0; padding: 6px 10px; border-radius: 6px; font-size: 0.9rem; cursor: pointer; margin-top: 8px; transition: all 0.2s; }
+    .clear-folder-btn:hover { background: #d1fae5; }
+
+    /* 按钮区域 */
+    .action-area { text-align:center; margin: 10px 0 24px; }
+    .btn-primary-large { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; border: none; padding: 14px 48px; border-radius: 999px; font-size: 1.08rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.32); transition: transform .2s, box-shadow .2s; display:inline-flex; align-items:center; gap:12px; letter-spacing: 0.2px; }
+    .btn-primary-large:hover { transform: translateY(-2px); box-shadow:0 6px 20px rgba(37,99,235,.4); }
+    .btn-primary-large:disabled { background:#9ca3af; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    /* 进度条 */
+    .progress-section { background:#f8fafc; padding:16px; border-radius:12px; margin: 0 0 18px; border:1px solid #e2e8f0; }
+    .status-indicator { display:flex; justify-content:space-between; margin-bottom:8px; font-size:0.98rem; color:#334155; font-weight:600; }
+    .progress-track { height: 10px; background:#e2e8f0; border-radius:6px; overflow:hidden; }
+    .progress-fill { height:100%; background: linear-gradient(90deg, #3b82f6, #1d4ed8); width:0%; transition: width .3s ease; }
+
+    /* 结果卡片 */
+    .result-card-container { animation: fadeIn .5s ease; }
+    .file-card { display:flex; align-items:center; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:18px; margin-bottom:14px; box-shadow:0 3px 12px rgba(0,0,0,.06); border-left:6px solid #10b981; }
+    .file-icon { font-size:2.0rem; color:#10b981; margin-right:12px; }
+    .file-info { flex:1; min-width:0; }
+    .file-name { font-weight:800; font-size:1.05rem; color:#0f172a; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .file-meta { font-size:.93rem; color:#475569; }
+    .file-action { margin-left:12px; }
+    .btn-download { background:#ecfdf5; color:#059669; border:1px solid #a7f3d0; padding:8px 14px; border-radius:10px; font-weight:700; cursor:pointer; transition: all .2s; display:inline-flex; align-items:center; gap:8px; font-size:0.98rem; }
+    .btn-download:hover { background:#d1fae5; }
+
+    /* 报告 */
+    .report-section { background:#f9fafb; border-radius:12px; padding:16px; text-align:center; border:1px dashed #d1d5db; }
+    .report-line { display:flex; justify-content:center; align-items:center; gap:14px; color:#334155; font-size:0.98rem; }
+    .btn-outline { background:transparent; border:2px solid #3b82f6; color:#3b82f6; padding:8px 16px; border-radius:10px; font-weight:700; cursor:pointer; transition: all .2s; font-size:0.98rem; }
+    .btn-outline:hover { background:#eff6ff; }
+    .btn-outline:disabled { border-color:#9ca3af; color:#9ca3af; cursor:not-allowed; }
+    .report-download { margin-top:10px; color:#059669; font-weight:600; animation: fadeIn .4s ease; font-size:.95rem; }
+    .report-download a { color:#2563eb; text-decoration:underline; margin-left:8px; }
+
+    /* 验证信息 */
+    .verify-section { background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:12px; margin-top:12px; color:#7c2d12; }
+    .verify-section h4 { margin:0 0 8px; font-size:1rem; }
+    .verify-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .verify-item { background:#fff; border:1px dashed #fecaca; border-radius:8px; padding:8px; }
+    .verify-item code { background:#f1f5f9; padding:2px 4px; border-radius:4px; }
+    .verify-samples { font-size:0.9rem; color:#6b7280; margin-top:6px; }
+    .btn-mini { border:1px solid #cbd5e1; background:#fff; color:#334155; padding:4px 8px; border-radius:6px; font-size:0.82rem; cursor:pointer; }
+
+    /* 阿里云连接状态滚动栏 */
+    .aliyun-status-bar {
+      margin: 6px 0 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #64748b;
+    }
+    .aliyun-status-text {
+      flex: 1;
+      word-break: break-all;
+    }
+    .aliyun-status-bar.ok {
+      background: #ecfdf5;
+      border-color: #bbf7d0;
+      color: #047857;
+    }
+    .aliyun-status-bar.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    @keyframes fadeIn { from{opacity:0; transform: translateY(6px);} to{opacity:1; transform:none;} }
+
+    /* 响应式 */
+    @media (max-width: 900px){ .config-grid { grid-template-columns: 1fr; } .cloud-config-grid { grid-template-columns: 1fr; } .verify-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="control-panel" id="batchDetectionPanel">
+      <div class="batch-container">
+        <div class="inner-card">
+          <div class="panel-header-simple">
+            <h3><i class="fas fa-layer-group"></i> 批量变化检测及动态跟踪报告生成</h3>
+            <p>支持云端文件夹与本地上传两种方式</p>
+          </div>
+
+          <!-- 标签页切换 -->
+          <div class="tab-container">
+            <button class="tab-button active" data-tab="cloud-tab"><i class="fas fa-cloud"></i> 云端文件夹</button>
+            <button class="tab-button" data-tab="local-tab"><i class="fas fa-folder"></i> 本地上传</button>
+          </div>
+
+          <!-- 云端文件夹模式 -->
+          <div id="cloud-tab" class="tab-content active">
+            <!-- 阿里云连接状态滚动栏 -->
+            <div class="aliyun-status-bar" id="aliyunStatusBar">
+              <div class="aliyun-status-text" id="aliyunStatusText">
+                正在连接阿里云 OSS，请稍候...
+              </div>
+            </div>
+            <div class="cloud-config-grid">
+              <div class="cloud-config-col">
+                <div class="config-item">
+                  <label><i class="fas fa-tag"></i> 变化检测模型</label>
+                  <select id="batchModelSelect" class="modern-select">
+                    <option value="" disabled selected>选择检测模型...</option>
+                    <option value="building">建筑检测模型</option>
+                    <option value="polder">圈圩检测模型</option>
+                    <option value="road_bridge">道桥检测模型</option>
+                    <!-- <option value="road">道路 (Road)</option>
+                    <option value="bridge">桥梁 (Bridge)</option> -->
+                    <!-- <option value="road">道路 (Road)</option>
+                    <option value="bridge">桥梁 (Bridge)</option> -->
+                  </select>
+                </div>
+                <div class="config-item">
+                  <label><i class="fas fa-route"></i> 航线</label>
+                  <select id="batchRouteSelect" class="modern-select">
+                    <option value="" disabled selected>请选择航线...</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="cloud-config-col">
+                <div class="config-item">
+                  <label><i class="far fa-clock"></i> 前时相影像 (T1)</label>
+                  <select id="batchFolderT1" class="modern-select">
+                    <option value="" disabled selected>请先选择航线...</option>
+                  </select>
+                </div>
+                <div class="config-item">
+                  <label><i class="fas fa-clock"></i> 后时相影像 (T2)</label>
+                  <select id="batchFolderT2" class="modern-select">
+                    <option value="" disabled selected>加载中...</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 本地上传模式 -->
+          <div id="local-tab" class="tab-content">
+            <div class="config-grid">
+              <div class="config-item">
+                <label><i class="fas fa-tag"></i> 变化检测模型</label>
+                <select id="batchModelSelectLocal" class="modern-select">
+                  <option value="" disabled selected>选择检测模型...</option>
+                  <option value="building">建筑检测模型</option>
+                  <option value="polder">圈圩检测模型</option>
+                  <option value="road_bridge">道桥检测模型</option>
+                  <!-- <option value="road">道路 (Road)</option>
+                  <option value="bridge">桥梁 (Bridge)</option> -->
+                </select>
+              </div>
+            </div>
+
+            <!-- T1 -->
+            <div class="config-item" style="margin-bottom: 16px;">
+              <label><i class="far fa-clock"></i> 前时相影像 (T1) - 本地文件夹</label>
+              <div class="folder-upload-area" id="uploadAreaT1">
+                <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                <div class="upload-text">拖拽文件夹到此处</div>
+                <div class="upload-hint">或点击选择本地文件夹</div>
+                <button class="upload-btn" type="button">选择文件夹</button>
+                <input type="file" class="hidden-input" id="folderInputT1" webkitdirectory directory multiple />
+              </div>
+              <div class="selected-folder-info" id="folderInfoT1">
+                <div style="font-weight: 600; color: #059669; margin-bottom: 4px;">
+                  <i class="fas fa-check-circle"></i> 已选择
+                </div>
+                <div class="folder-path" id="folderPathT1"></div>
+                <div class="folder-file-count" id="folderCountT1"></div>
+                <button class="clear-folder-btn" type="button" id="clearT1">清除选择</button>
+              </div>
+            </div>
+
+            <!-- T2 -->
+            <div class="config-item" style="margin-bottom: 8px;">
+              <label><i class="fas fa-clock"></i> 后时相影像 (T2) - 本地文件夹</label>
+              <div class="folder-upload-area" id="uploadAreaT2">
+                <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                <div class="upload-text">拖拽文件夹到此处</div>
+                <div class="upload-hint">或点击选择本地文件夹</div>
+                <button class="upload-btn" type="button">选择文件夹</button>
+                <input type="file" class="hidden-input" id="folderInputT2" webkitdirectory directory multiple />
+              </div>
+              <div class="selected-folder-info" id="folderInfoT2">
+                <div style="font-weight: 600; color: #059669; margin-bottom: 4px;">
+                  <i class="fas fa-check-circle"></i> 已选择
+                </div>
+                <div class="folder-path" id="folderPathT2"></div>
+                <div class="folder-file-count" id="folderCountT2"></div>
+                <button class="clear-folder-btn" type="button" id="clearT2">清除选择</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-area">
+            <button class="btn-primary-large" id="batchStartBtn" disabled>
+              <i class="fas fa-rocket"></i> 开始批量检测
+            </button>
+          </div>
+
+          <div id="batchProgressArea" class="progress-section" style="display:none;">
+            <div class="status-indicator">
+              <span id="batchStatusText">正在初始化计算资源...</span>
+              <span id="batchPercentText">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="batchProgressBar" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div id="batchResultArea" class="result-card-container" style="display:none;">
+            <div class="file-card">
+              <div class="file-icon"><i class="fas fa-file-archive"></i></div>
+              <div class="file-info">
+                <div class="file-name" id="zipFileName">Batch_Result.zip</div>
+                <div class="file-meta" id="zipFileMeta">包含变化图斑矢量 (SHP) 与统计表 (Excel)</div>
+              </div>
+              <div class="file-action">
+                <button class="btn-download" id="btnDownloadZip"><i class="fas fa-download"></i> 下载结果</button>
+                <button class="btn-download" id="btnDownloadExcel" style="margin-left: 10px;"><i class="fas fa-file-excel"></i> 导出Excel</button>
+              </div>
+            </div>
+
+            <div class="verify-section" id="verifySection" style="display:none;">
+              <h4>服务器接收验证</h4>
+              <div class="verify-grid">
+                <div class="verify-item">
+                  <div><strong>远程 A (T1)</strong></div>
+                  <div>目录：<code id="remoteAFolder"></code>
+                    <button class="btn-mini" type="button" onclick="navigator.clipboard.writeText(document.getElementById('remoteAFolder').textContent)">复制</button>
+                  </div>
+                  <div>文件数：<span id="remoteACount">-</span></div>
+                  <div class="verify-samples">示例：<div id="remoteASamples"></div></div>
+                </div>
+                <div class="verify-item">
+                  <div><strong>远程 B (T2)</strong></div>
+                  <div>目录：<code id="remoteBFolder"></code>
+                    <button class="btn-mini" type="button" onclick="navigator.clipboard.writeText(document.getElementById('remoteBFolder').textContent)">复制</button>
+                  </div>
+                  <div>文件数：<span id="remoteBCount">-</span></div>
+                  <div class="verify-samples">示例：<div id="remoteBSamples"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="report-section">
+              <div class="report-line">
+                <span><i class="fas fa-file-word"></i> 需要正式的分析报告？</span>
+                <button class="btn-outline" id="generateReportBtn">生成 Word 报告</button>
+              </div>
+              <div id="reportDownloadLink" class="report-download" style="display:none;">
+                <i class="fas fa-check-circle"></i> 报告已生成：
+                <a id="reportHref" href="#" download>Analysis_Report.docx</a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 后端接口（可根据实际后端调整）
+    const API_BASE = (location.port === '3000') ? 'http://localhost:8000' : '';
+    const API = {
+      aliyunRoutes: API_BASE + '/api/aliyun-routes',
+      aliyunFolders: API_BASE + '/api/aliyun-folders',
+      batchDetectOssPreview: API_BASE + '/api/batch-detect-oss-preview', // 仍保留预览接口以便调试
+      batchDetectOss: API_BASE + '/api/batch-detect-oss',                // 新增：真正执行云端批量检测的接口
+      batchDetectFolders: API_BASE + '/api/batch-detect-folders',
+      batchDetect: API_BASE + '/api/batch-detect',
+      batchReport: API_BASE + '/api/batch-report',
+      uploadFolders: API_BASE + '/api/upload-folders', // 本地文件夹上传接口
+    };
+
+    // 回退用：模拟服务器返回的文件夹列表
+    const MOCK_SERVER_FOLDERS = [
+      { id: 'f2023_q1', name: '2023_Q1_长江流域_遥感影像' },
+      { id: 'f2023_q2', name: '2023_Q2_长江流域_遥感影像' },
+      { id: 'f2023_q3', name: '2023_Q3_长江流域_遥感影像' },
+      { id: 'f2024_q1', name: '2024_Q1_长江流域_遥感影像 (最新)' },
+    ];
+
+    let currentMode = 'cloud'; // 'cloud' | 'local'
+    let currentModel = '';
+    let currentRoute = '';
+    let t1Folder = '';
+    let t2Folder = '';
+    let t1LocalFiles = null; // File[]
+    let t2LocalFiles = null; // File[]
+    let resultZipUrl = '';
+    let resultZipBlob = null;
+    let resultDirRemote = '';
+    let folderBRemote = '';
+    let projectDirRemote = '';  // 圈圩检测的结果目录（包含 eval_*.jpg）
+    let taskDirRemote = '';     // 圈圩检测的任务目录（用于 batch_dir）
+    let remoteACount = null, remoteBCount = null;
+    let remoteASampleList = [], remoteBSampleList = [];
+    let remoteAFolderPath = '', remoteBFolderPath = '';
+
+    document.addEventListener('DOMContentLoaded', initBatchModule);
+
+    function initBatchModule(){
+      // 页面首次加载或刷新时，尝试连接阿里云并更新状态栏
+      initAliyunStatusBar();
+
+      // 标签页切换
+      document.querySelectorAll('.tab-button').forEach(btn => btn.addEventListener('click', switchTab));
+
+      // 云端模式事件
+      document.getElementById('batchModelSelect').addEventListener('change', async (e)=>{
+        currentModel = e.target.value;
+        currentRoute = '';
+        t1Folder = '';
+        t2Folder = '';
+        await loadAliyunRoutes(currentModel);
+        resetCloudFoldersSelect();
+        checkReady();
+      });
+      document.getElementById('batchRouteSelect').addEventListener('change', async (e)=>{
+        currentRoute = e.target.value;
+        t1Folder = '';
+        t2Folder = '';
+        await loadServerFolders(currentModel, currentRoute);
+        checkReady();
+      });
+      document.getElementById('batchFolderT1').addEventListener('change', (e)=>{
+        t1Folder = e.target.value;
+        syncCloudFolderOptions();
+        checkReady();
+      });
+      document.getElementById('batchFolderT2').addEventListener('change', (e)=>{
+        t2Folder = e.target.value;
+        syncCloudFolderOptions();
+        checkReady();
+      });
+
+      // 本地模式事件
+      document.getElementById('batchModelSelectLocal').addEventListener('change', (e)=>{ currentModel = e.target.value; checkReady(); });
+
+      // 设置上传组件
+      setupFolderUpload('uploadAreaT1', 'folderInputT1', 'folderInfoT1', 'folderPathT1', 'folderCountT1', 'clearT1', (files) => {
+        t1LocalFiles = files; checkReady();
+      }, 'A');
+      setupFolderUpload('uploadAreaT2', 'folderInputT2', 'folderInfoT2', 'folderPathT2', 'folderCountT2', 'clearT2', (files) => {
+        t2LocalFiles = files; checkReady();
+      }, 'B');
+
+      // 控制按钮
+      document.getElementById('batchStartBtn').addEventListener('click', runBatchProcess);
+      document.getElementById('generateReportBtn').addEventListener('click', runReportGeneration);
+      document.getElementById('btnDownloadZip').addEventListener('click', downloadZip);
+      document.getElementById('btnDownloadExcel').addEventListener('click', downloadExcelFromZip);
+
+      // 初始不加载云端列表，等待用户选择模型后再按模型加载
+    }
+
+    // 初始化阿里云连接状态栏：调用 /api/aliyun-connect 并更新文本与样式
+    async function initAliyunStatusBar() {
+      const bar = document.getElementById('aliyunStatusBar');
+      const textEl = document.getElementById('aliyunStatusText');
+      if (!bar || !textEl) return;
+
+      textEl.textContent = '正在连接阿里云 OSS，请稍候...';
+      bar.classList.remove('ok', 'error');
+
+      try {
+        const resp = await fetch(API_BASE + '/api/aliyun-connect');
+        if (!resp.ok) {
+          let msg = `HTTP ${resp.status}`;
+          try {
+            const errData = await resp.json();
+            if (errData && (errData.detail || errData.error)) {
+              msg = errData.detail || errData.error;
+            }
+          } catch (_) {
+            // ignore
+          }
+          bar.classList.add('error');
+          textEl.textContent = `阿里云连接失败：${msg}`;
+          return;
+        }
+        const data = await resp.json();
+        const root = data.root_prefix || '';
+        bar.classList.add('ok');
+        textEl.textContent = `云端连接成功！根目录为：${root}`;
+      } catch (e) {
+        console.error('阿里云连接异常:', e);
+        bar.classList.add('error');
+        const msg = e && e.message ? e.message : String(e);
+        textEl.textContent = `阿里云连接异常：${msg}`;
+      }
+    }
+
+    function switchTab(e){
+      const tabName = e.currentTarget.dataset.tab;
+      currentMode = tabName === 'cloud-tab' ? 'cloud' : 'local';
+
+      document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+      e.currentTarget.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById(tabName).classList.add('active');
+
+      // 重置相关状态
+      resetFormState();
+      checkReady();
+    }
+
+    function resetFormState(){
+      resultZipUrl = ''; resultZipBlob = null;
+      document.getElementById('batchResultArea').style.display = 'none';
+
+      if (currentMode === 'cloud'){
+        document.getElementById('batchModelSelect').value = '';
+        document.getElementById('batchRouteSelect').value = '';
+        document.getElementById('batchFolderT1').value = '';
+        document.getElementById('batchFolderT2').value = '';
+        currentRoute = '';
+        t1Folder = ''; t2Folder = '';
+        resetCloudFoldersSelect();
+      } else {
+        document.getElementById('batchModelSelectLocal').value = '';
+        t1LocalFiles = null; t2LocalFiles = null;
+        document.getElementById('folderInfoT1').classList.remove('show');
+        document.getElementById('folderInfoT2').classList.remove('show');
+      }
+      currentModel = '';
+    }
+
+    function setupFolderUpload(areaId, inputId, infoId, pathId, countId, clearId, callback){
+      const area = document.getElementById(areaId);
+      const input = document.getElementById(inputId);
+      const info = document.getElementById(infoId);
+      const pathEl = document.getElementById(pathId);
+      const countEl = document.getElementById(countId);
+      const clearBtn = document.getElementById(clearId);
+
+      // 区域点击 = 触发文件选择
+      area.addEventListener('click', () => input.click());
+
+      // 输入框选择
+      input.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length > 0){
+          displayFolderInfo(files, pathEl, countEl, info);
+          callback(files);
+        }
+      });
+
+      // 拖拽选择
+      area.addEventListener('dragover', (e)=>{ e.preventDefault(); area.classList.add('dragover'); });
+      area.addEventListener('dragleave', ()=> area.classList.remove('dragover'));
+      area.addEventListener('drop', (e)=>{
+        e.preventDefault(); area.classList.remove('dragover');
+        const files = Array.from(e.dataTransfer.files || []);
+        if (files.length > 0){
+          // 尝试给没有 webkitRelativePath 的文件构造一个公共前缀展示
+          files.forEach((f, i) => { if (!f.webkitRelativePath) f.webkitRelativePath = f.name; });
+          displayFolderInfo(files, pathEl, countEl, info);
+          callback(files);
+        }
+      });
+
+      // 清除
+      clearBtn.addEventListener('click', ()=>{
+        input.value = '';
+        info.classList.remove('show');
+        callback(null);
+      });
+    }
+
+    function displayFolderInfo(files, pathEl, countEl, infoEl){
+      if (!files || files.length === 0) return;
+      const firstPath = files[0].webkitRelativePath || files[0].name;
+      const folderPath = firstPath.split('/').slice(0, -1).join('/') || '(本地文件夹)';
+      pathEl.textContent = folderPath;
+      countEl.textContent = `共 ${files.length} 个文件`;
+      infoEl.classList.add('show');
+    }
+
+    function checkReady(){
+      const btn = document.getElementById('batchStartBtn');
+      if (currentMode === 'cloud'){
+        btn.disabled = !(currentModel && currentRoute && t1Folder && t2Folder && t1Folder !== t2Folder);
+      } else {
+        btn.disabled = !(currentModel && t1LocalFiles && t2LocalFiles);
+      }
+    }
+
+    function resetCloudFoldersSelect(){
+      const t1 = document.getElementById('batchFolderT1');
+      const t2 = document.getElementById('batchFolderT2');
+      if (t1) t1.innerHTML = '<option value="" disabled selected>请先选择航线...</option>';
+      if (t2) t2.innerHTML = '<option value="" disabled selected>请先选择航线...</option>';
+      t1Folder = '';
+      t2Folder = '';
+    }
+
+    async function loadAliyunRoutes(model){
+      const routeSel = document.getElementById('batchRouteSelect');
+      if (!routeSel) return;
+
+      if (!model) {
+        routeSel.innerHTML = '<option value="" disabled selected>请选择航线...</option>';
+        return;
+      }
+
+      routeSel.innerHTML = '<option value="" disabled selected>加载中...</option>';
+      try {
+        const res = await fetch(API.aliyunRoutes);
+        if (!res.ok) throw new Error('fail');
+        const data = await res.json();
+        const routes = Array.isArray(data.routes) ? data.routes : [];
+
+        routeSel.innerHTML = '<option value="" disabled selected>请选择航线...</option>';
+        routes.forEach(r => {
+          const name = (r && r.name) ? String(r.name) : '';
+          if (!name) return;
+          const opt = new Option(name, name);
+          routeSel.add(opt);
+        });
+        currentRoute = '';
+      } catch (e){
+        // 后端不可用时：提供一个空列表（不再使用 MOCK，因为需要真实航线）
+        routeSel.innerHTML = '<option value="" disabled selected>无法加载航线</option>';
+      }
+    }
+
+    async function loadServerFolders(model, route){
+      const t1 = document.getElementById('batchFolderT1');
+      const t2 = document.getElementById('batchFolderT2');
+
+      if (!route) {
+        resetCloudFoldersSelect();
+        return;
+      }
+
+      t1.innerHTML = t2.innerHTML = '<option value="" disabled selected>加载中...</option>';
+      try {
+        const res = await fetch(
+          API.aliyunFolders + '?route=' + encodeURIComponent(route)
+        );
+        if (!res.ok) throw new Error('fail');
+        const data = await res.json();
+        const list = Array.isArray(data.folders) ? data.folders : [];
+        fillOptions(t1, list);
+        fillOptions(t2, list);
+        t1Folder = '';
+        t2Folder = '';
+        syncCloudFolderOptions();
+      } catch (e){
+        // 如果后端不可用，回退到本地模拟
+        fillOptions(t1, MOCK_SERVER_FOLDERS.map(f=>f.name));
+        fillOptions(t2, MOCK_SERVER_FOLDERS.map(f=>f.name));
+      }
+    }
+
+    function fillOptions(selectEl, list){
+      selectEl.innerHTML = '<option value="" disabled selected>请选择...</option>';
+      list.forEach(item => {
+        const full = String(item || '');
+        if (!full) return;
+        const parts = full.split('/').filter(Boolean);
+        const label = parts.length ? parts[parts.length - 1] : full;
+        const opt = new Option(label, full);
+        selectEl.add(opt);
+      });
+    }
+
+    // 同步云端模式下 T1/T2 下拉框的可选项：
+    // - 当前 T1 选中的目录，在 T2 中禁用
+    // - 当前 T2 选中的目录，在 T1 中禁用
+    function syncCloudFolderOptions(){
+      const t1 = document.getElementById('batchFolderT1');
+      const t2 = document.getElementById('batchFolderT2');
+      if (!t1 || !t2) return;
+      const v1 = t1.value;
+      const v2 = t2.value;
+      Array.from(t1.options).forEach(opt => {
+        if (!opt.value) return;
+        opt.disabled = (v2 && opt.value === v2);
+      });
+      Array.from(t2.options).forEach(opt => {
+        if (!opt.value) return;
+        opt.disabled = (v1 && opt.value === v1);
+      });
+    }
+
+    async function runBatchProcess(){
+      if (currentMode === 'cloud') return runBatchProcessCloud();
+      return runBatchProcessLocal();
+    }
+
+    async function runBatchProcessCloud(){
+      // 验证配置信息（按钮已通过checkReady()控制，这里仅作防御性检查）
+      if (!currentModel || !t1Folder || !t2Folder){
+        return;
+      }
+      if (t1Folder === t2Folder){
+        return;
+      }
+
+      const btn = document.getElementById('batchStartBtn');
+      const progressArea = document.getElementById('batchProgressArea');
+      const resultArea = document.getElementById('batchResultArea');
+      const bar = document.getElementById('batchProgressBar');
+      const status = document.getElementById('batchStatusText');
+      const percent = document.getElementById('batchPercentText');
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 云端处理中...';
+      resultArea.style.display = 'none';
+      progressArea.style.display = 'block';
+
+      try {
+        status.textContent = '正在触发云端批量检测任务...';
+        percent.textContent = '10%';
+        bar.style.width = '10%';
+
+        const payload = { model: currentModel, t1_folder: t1Folder, t2_folder: t2Folder };
+        const res = await fetch(API.batchDetectOss, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || err.error || `HTTP ${res.status}`);
+        }
+
+        status.textContent = '云端推理完成，正在准备结果包...';
+        percent.textContent = '70%';
+        bar.style.width = '70%';
+
+        const data = await res.json();
+        resultZipUrl = data.results_url || data.zip_url || data.url || '';
+        // 对于云端 OSS 模式，目前仅提供结果包下载，不自动生成报告
+        resultDirRemote = data.result_dir || '';
+        folderBRemote = data.folder_b || '';
+        // 圈圩检测的额外参数
+        if (data.inference) {
+          projectDirRemote = data.inference.project_dir || '';
+          taskDirRemote = data.inference.task_dir || '';
+        }
+
+        if (!resultZipUrl){
+          throw new Error('服务器未返回结果包链接');
+        }
+
+        status.textContent = '正在从云端获取结果包...';
+        percent.textContent = '100%';
+        bar.style.width = '100%';
+
+        // 云端模式暂不展示服务器接收验证信息
+        remoteAFolderPath = '';
+        remoteBFolderPath = '';
+        remoteACount = null;
+        remoteBCount = null;
+        remoteASampleList = [];
+        remoteBSampleList = [];
+
+        showResults(btn);
+      } catch (e) {
+        alert(e && e.message ? e.message : '云端批量检测失败');
+        progressArea.style.display = 'none';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-rocket"></i> 开始批量检测';
+      }
+    }
+
+    async function runBatchProcessLocal(){
+      if (!currentModel || !t1LocalFiles || !t2LocalFiles){ alert('请完善配置信息'); return; }
+
+      const btn = document.getElementById('batchStartBtn');
+      const progressArea = document.getElementById('batchProgressArea');
+      const resultArea = document.getElementById('batchResultArea');
+      const bar = document.getElementById('batchProgressBar');
+      const status = document.getElementById('batchStatusText');
+      const percent = document.getElementById('batchPercentText');
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 处理中...';
+      resultArea.style.display = 'none';
+      progressArea.style.display = 'block';
+
+      try {
+        status.textContent = '上传本地文件夹...';
+        percent.textContent = '15%';
+        bar.style.width = '15%';
+
+        // 构建 FormData 上传（如果后端支持）
+        const formData = new FormData();
+        formData.append('model', currentModel);
+        t1LocalFiles.forEach(file => formData.append('t1_files', file, file.webkitRelativePath || file.name));
+        t2LocalFiles.forEach(file => formData.append('t2_files', file, file.webkitRelativePath || file.name));
+
+        let res;
+        try {
+          res = await fetch(API.uploadFolders, { method: 'POST', body: formData });
+        } catch (err) {
+          // 无后端或网络错误，进入本地模拟
+        }
+
+        if (res && res.ok){
+          status.textContent = 'AI 模型推理中...';
+          percent.textContent = '65%';
+          bar.style.width = '65%';
+          const data = await res.json();
+          resultZipUrl = data.results_url || data.zip_url || data.url || '';
+          resultDirRemote = data.result_dir || '';
+          folderBRemote = data.folder_b || '';
+          // 圈圩检测的额外参数
+          if (data.inference) {
+            projectDirRemote = data.inference.project_dir || '';
+            taskDirRemote = data.inference.task_dir || '';
+          }
+          remoteAFolderPath = data.folder_a || '';
+          remoteBFolderPath = data.folder_b || '';
+          remoteACount = data.remote_t1_count ?? data.remote_a_count ?? null;
+          remoteBCount = data.remote_t2_count ?? data.remote_b_count ?? null;
+          remoteASampleList = Array.isArray(data.remote_t1_samples) ? data.remote_t1_samples : (Array.isArray(data.remote_a_samples) ? data.remote_a_samples : []);
+          remoteBSampleList = Array.isArray(data.remote_t2_samples) ? data.remote_t2_samples : (Array.isArray(data.remote_b_samples) ? data.remote_b_samples : []);
+          if (!resultZipUrl) throw new Error('服务器未返回结果包链接');
+        } else {
+          // 浏览器端模拟：打包一个示例结果包（无需后端）
+          status.textContent = '本地模拟推理中...';
+          percent.textContent = '65%';
+          bar.style.width = '65%';
+          const zip = new JSZip();
+          const meta = {
+            model: currentModel,
+            t1_count: t1LocalFiles.length,
+            t2_count: t2LocalFiles.length,
+            generated_at: new Date().toISOString(),
+          };
+          zip.file('README.txt', '这是本地模拟的结果包（未调用后端）。\n请在后端实现 /api/upload-folders 以进行真实推理。');
+          zip.file('meta.json', JSON.stringify(meta, null, 2));
+          // 简单复制部分文件名清单
+          const listText = [...t1LocalFiles.map(f=>`T1: ${f.webkitRelativePath||f.name}`), ...t2LocalFiles.map(f=>`T2: ${f.webkitRelativePath||f.name}`)].join('\n');
+          zip.file('file_list.txt', listText);
+          const blob = await zip.generateAsync({type:'blob'});
+          resultZipBlob = blob;
+          resultZipUrl = URL.createObjectURL(blob);
+        }
+
+        status.textContent = '打包结果文件...';
+        percent.textContent = '100%';
+        bar.style.width = '100%';
+      } catch (e){
+        alert(e.message || '批量检测失败');
+        progressArea.style.display = 'none';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-rocket"></i> 开始批量检测';
+        return;
+      }
+
+      showResults(btn);
+    }
+
+    function showResults(btn){
+      setTimeout(()=>{
+        document.getElementById('batchProgressArea').style.display = 'none';
+        document.getElementById('batchResultArea').style.display = 'block';
+        const name = (resultZipUrl && resultZipUrl.startsWith('blob:')) ? 'Batch_Result.zip' : (resultZipUrl.split('/').pop() || 'Batch_Result.zip');
+        document.getElementById('zipFileName').textContent = name;
+        document.getElementById('zipFileMeta').textContent = '包含变化图斑矢量 (SHP) 与统计表 (Excel)';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-rocket"></i> 重新开始检测';
+        const rBtn = document.getElementById('generateReportBtn');
+        rBtn.disabled = false; rBtn.textContent = '生成 Word 报告';
+        document.getElementById('reportDownloadLink').style.display = 'none';
+
+        // 展示服务器接收验证信息（仅本地上传模式返回）
+        const section = document.getElementById('verifySection');
+        if (remoteAFolderPath || remoteBFolderPath){
+          section.style.display = 'block';
+          document.getElementById('remoteAFolder').textContent = remoteAFolderPath || '-';
+          document.getElementById('remoteBFolder').textContent = remoteBFolderPath || '-';
+          document.getElementById('remoteACount').textContent = (remoteACount ?? '-') + '';
+          document.getElementById('remoteBCount').textContent = (remoteBCount ?? '-') + '';
+          const aS = document.getElementById('remoteASamples');
+          const bS = document.getElementById('remoteBSamples');
+          aS.innerHTML = (remoteASampleList || []).map(p=>`<div><code>${p}</code></div>`).join('') || '无';
+          bS.innerHTML = (remoteBSampleList || []).map(p=>`<div><code>${p}</code></div>`).join('') || '无';
+        } else {
+          section.style.display = 'none';
+        }
+      }, 300);
+    }
+
+    async function downloadZip(){
+      if (!resultZipUrl){ alert('暂无可下载的结果'); return; }
+      try {
+        if (resultZipUrl.startsWith('blob:') && resultZipBlob){
+          const a = document.createElement('a');
+          a.href = resultZipUrl; a.download = 'Batch_Result.zip'; a.click();
+          return;
+        }
+        const fetchUrl = resultZipUrl.startsWith('/static/') ? (API_BASE + resultZipUrl) : resultZipUrl;
+        const resp = await fetch(fetchUrl);
+        if (!resp.ok) throw new Error('下载失败');
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = (fetchUrl.split('/').pop() || 'batch_results.zip');
+        a.click(); URL.revokeObjectURL(url);
+      } catch (e){ alert(e.message); }
+    }
+
+    async function downloadExcelFromZip(){
+      if (!resultZipUrl) { alert('暂无可下载的结果'); return; }
+      try {
+        let zipBlob;
+        if (resultZipUrl.startsWith('blob:') && resultZipBlob) {
+          zipBlob = resultZipBlob;
+        } else {
+          const fetchUrl = resultZipUrl.startsWith('/static/') ? (API_BASE + resultZipUrl) : resultZipUrl;
+          const resp = await fetch(fetchUrl);
+          if (!resp.ok) throw new Error('获取结果文件失败');
+          zipBlob = await resp.blob();
+        }
+
+        const zip = await JSZip.loadAsync(zipBlob);
+        let excelFile = null;
+        let excelFileName = '';
+
+        for (const fileName in zip.files) {
+          if (fileName.toLowerCase().endsWith('.xlsx')) {
+            excelFile = zip.files[fileName];
+            excelFileName = fileName;
+            break;
+          }
+        }
+
+        if (excelFile) {
+          const content = await excelFile.async('blob');
+          const url = URL.createObjectURL(content);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = excelFileName.split('/').pop();
+          a.click();
+          URL.revokeObjectURL(url);
+        } else {
+          alert('在结果包中未找到Excel文件。');
+        }
+      } catch (e) {
+        alert('导出Excel失败: ' + e.message);
+      }
+    }
+
+    async function runReportGeneration(){
+      if (!resultZipUrl){ alert('请先完成批量检测'); return; }
+      
+      // 根据模型类型检查必需的参数
+      if (currentModel === 'polder' || currentModel === 'enclosure') {
+        // 圈圩检测需要 project_dir 和 task_dir
+        // resultDirRemote 可以为空，因为圈圩检测主要使用 project_dir 和 task_dir
+        if (!(projectDirRemote && taskDirRemote)) {
+          console.error('[报告生成] 缺少参数:', {
+            resultDirRemote,
+            projectDirRemote,
+            taskDirRemote,
+            currentModel
+          });
+          alert('当前结果缺少报告生成所需信息（圈圩检测需要 project_dir 和 task_dir）');
+          return;
+        }
+      } else {
+        // 四乱检测需要 result_dir 和 folder_b
+        if (!(resultDirRemote && folderBRemote)) {
+          alert('当前结果缺少报告生成所需信息，请使用本地上传模式或确认后端返回 result_dir/folder_b');
+          return;
+        }
+      }
+      
+      const btn = document.getElementById('generateReportBtn');
+      btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 生成中...';
+      try {
+        // 根据模型类型构建不同的请求参数
+        const reportPayload = {
+          result_dir: resultDirRemote,
+          model: currentModel
+        };
+        
+        if (currentModel === 'polder' || currentModel === 'enclosure') {
+          // 圈圩检测
+          reportPayload.project_dir = projectDirRemote;
+          reportPayload.task_dir = taskDirRemote;
+        } else {
+          // 四乱检测
+          reportPayload.folder_b = folderBRemote;
+        }
+        
+        const res = await fetch(API.batchReport, { 
+          method:'POST', 
+          headers:{'Content-Type':'application/json'}, 
+          body: JSON.stringify(reportPayload) 
+        });
+        if (!res.ok) throw new Error('生成报告失败');
+        const data = await res.json();
+        const link = data.report_url;
+        const a = document.getElementById('reportHref');
+        a.href = link; a.download = (link ? link.split('/').pop() : 'Analysis_Report.docx');
+        document.getElementById('reportDownloadLink').style.display = 'block';
+        try { const b = await fetch(link); const blob = await b.blob(); const url = URL.createObjectURL(blob); const at = document.createElement('a'); at.href=url; at.download=a.download; at.click(); URL.revokeObjectURL(url);} catch(_){ }
+        btn.textContent = '生成完成';
+      } catch (e){
+        alert(e.message || '生成报告失败');
+        btn.disabled = false; btn.textContent = '生成 Word 报告';
+      }
+    }
+
+    // ---- 导出Excel按钮显隐逻辑 ----
+    // 在 showResults 中，根据结果包是否包含 Excel 文件动态显示或隐藏按钮。
+    // 为简单起见，目前 showResults 默认显示按钮，若后续发现包内无 Excel，则在点击时提示。
+
+    // ---- 父页驱动滚动：向父页面上报高度（按图片方案） ----
+    function sendHeightToParent(){
+      try {
+        var h = Math.max(document.body.scrollHeight || 0, document.documentElement.scrollHeight || 0);
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'resize', height: h }, '*');
+        }
+      } catch(err){}
+    }
+    var __batchObserver = new MutationObserver(sendHeightToParent);
+    window.addEventListener('DOMContentLoaded', function(){
+      try { __batchObserver.observe(document.body, { childList: true, subtree: true, attributes: true }); } catch(_){}
+      sendHeightToParent();
+    });
+    window.addEventListener('load', sendHeightToParent);
+    window.addEventListener('resize', sendHeightToParent);
+  </script>
+</body>
+</html>
